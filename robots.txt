@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://gafelck.github.io/diplomapa/sitemap.xml
