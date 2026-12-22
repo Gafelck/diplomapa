@@ -1,0 +1,237 @@
+// Diplomapa: as 36 medidas DAX do painel
+
+// ============================================================
+// 1. Totais
+// ============================================================
+
+// Quantidade de concluintes (variável oficial QT_CONC do INEP)
+Total Concluintes =
+SUM ( Fato_Concluintes[CONCLUINTES] )
+
+// Instituições com pelo menos um concluinte no filtro
+Qtd Instituições =
+CALCULATE ( DISTINCTCOUNT ( Fato_Concluintes[CO_IES] ), Fato_Concluintes[CONCLUINTES] > 0 )
+
+// Códigos de curso (oferta de uma instituição) com pelo menos um concluinte no filtro
+Qtd Cursos =
+CALCULATE ( DISTINCTCOUNT ( Fato_Concluintes[CO_CURSO] ), Fato_Concluintes[CONCLUINTES] > 0 )
+
+// Municípios com pelo menos um concluinte no filtro, sem o membro Exterior
+Qtd Municípios =
+CALCULATE (
+    DISTINCTCOUNT ( Fato_Concluintes[CO_MUNICIPIO] ),
+    Fato_Concluintes[CONCLUINTES] > 0,
+    Fato_Concluintes[CO_MUNICIPIO] <> -1
+)
+
+// ============================================================
+// 2. Comparação entre anos
+// ============================================================
+
+// Concluintes do último ano do filtro
+Concluintes Ano Atual =
+CALCULATE ( [Total Concluintes], Dim_Calendario[ANO] = MAX ( Dim_Calendario[ANO] ) )
+
+// Concluintes do ano anterior ao último ano do filtro
+Concluintes Ano Anterior =
+VAR AnoAtual = MAX ( Dim_Calendario[ANO] )
+RETURN CALCULATE ( [Total Concluintes], Dim_Calendario[ANO] = AnoAtual - 1 )
+
+// Diferença de concluintes em relação ao ano anterior
+Variação Absoluta Anual =
+VAR Anterior = [Concluintes Ano Anterior]
+RETURN IF ( NOT ISBLANK ( Anterior ), [Concluintes Ano Atual] - Anterior )
+
+// Variação percentual de concluintes em relação ao ano anterior
+Variação % Anual =
+DIVIDE ( [Variação Absoluta Anual], [Concluintes Ano Anterior] )
+
+// Soma de concluintes desde 2009 até o último ano do filtro
+Acumulado Histórico =
+CALCULATE (
+    [Total Concluintes],
+    FILTER ( ALL ( Dim_Calendario[ANO] ), Dim_Calendario[ANO] <= MAX ( Dim_Calendario[ANO] ) )
+)
+
+// Crescimento médio por ano entre o primeiro e o último ano do filtro
+Crescimento Médio Anual (CAGR) =
+VAR AnoInicial = MIN ( Dim_Calendario[ANO] )
+VAR AnoFinal = MAX ( Dim_Calendario[ANO] )
+VAR ValorInicial = CALCULATE ( [Total Concluintes], Dim_Calendario[ANO] = AnoInicial )
+VAR ValorFinal = CALCULATE ( [Total Concluintes], Dim_Calendario[ANO] = AnoFinal )
+RETURN
+    IF (
+        AnoFinal > AnoInicial && ValorInicial > 0 && ValorFinal > 0,
+        ( ValorFinal / ValorInicial ) ^ ( 1 / ( AnoFinal - AnoInicial ) ) - 1
+    )
+
+// ============================================================
+// 3. Participação e perfil
+// ============================================================
+
+// Peso do recorte no total nacional do mesmo ano e nível acadêmico
+Participação % Nacional =
+DIVIDE (
+    [Total Concluintes],
+    CALCULATE (
+        [Total Concluintes],
+        REMOVEFILTERS ( Dim_Municipio ), REMOVEFILTERS ( Dim_IES ), REMOVEFILTERS ( Dim_Curso ),
+        REMOVEFILTERS ( Dim_Modalidade ), REMOVEFILTERS ( Dim_Grau ), REMOVEFILTERS ( Dim_Categoria )
+    )
+)
+
+// Participação dos concluintes de cursos a distância
+% EaD =
+DIVIDE (
+    CALCULATE ( [Total Concluintes], Dim_Modalidade[TP_MODALIDADE_ENSINO] = 2 ),
+    CALCULATE ( [Total Concluintes], REMOVEFILTERS ( Dim_Modalidade ) )
+)
+
+% Bacharelado =
+DIVIDE (
+    CALCULATE ( [Total Concluintes], Dim_Grau[TP_GRAU_ACADEMICO] = 1 ),
+    CALCULATE ( [Total Concluintes], REMOVEFILTERS ( Dim_Grau ) )
+)
+
+% Licenciatura =
+DIVIDE (
+    CALCULATE ( [Total Concluintes], Dim_Grau[TP_GRAU_ACADEMICO] = 2 ),
+    CALCULATE ( [Total Concluintes], REMOVEFILTERS ( Dim_Grau ) )
+)
+
+% Tecnológico =
+DIVIDE (
+    CALCULATE ( [Total Concluintes], Dim_Grau[TP_GRAU_ACADEMICO] = 3 ),
+    CALCULATE ( [Total Concluintes], REMOVEFILTERS ( Dim_Grau ) )
+)
+
+% por Modalidade =
+DIVIDE (
+    [Total Concluintes],
+    CALCULATE ( [Total Concluintes], REMOVEFILTERS ( Dim_Modalidade ) )
+)
+
+// ============================================================
+// 4. Rankings
+// ============================================================
+
+Ranking Decrescente IES =
+IF (
+    ISINSCOPE ( Dim_IES[IES_ROTULO] ),
+    RANKX ( ALLSELECTED ( Dim_IES[IES_ROTULO] ), [Total Concluintes], , DESC, DENSE )
+)
+
+Ranking Crescente IES =
+IF (
+    ISINSCOPE ( Dim_IES[IES_ROTULO] ) && [Total Concluintes] > 0,
+    RANKX ( FILTER ( ALLSELECTED ( Dim_IES[IES_ROTULO] ), [Total Concluintes] > 0 ), [Total Concluintes], , ASC, DENSE )
+)
+
+Ranking Decrescente Curso =
+IF (
+    ISINSCOPE ( Dim_Curso[NO_CINE_ROTULO] ),
+    RANKX ( ALLSELECTED ( Dim_Curso[NO_CINE_ROTULO] ), [Total Concluintes], , DESC, DENSE )
+)
+
+Ranking Crescente Curso =
+IF (
+    ISINSCOPE ( Dim_Curso[NO_CINE_ROTULO] ) && [Total Concluintes] > 0,
+    RANKX ( FILTER ( ALLSELECTED ( Dim_Curso[NO_CINE_ROTULO] ), [Total Concluintes] > 0 ), [Total Concluintes], , ASC, DENSE )
+)
+
+Ranking Decrescente Município =
+IF (
+    ISINSCOPE ( Dim_Municipio[MUNICIPIO_UF] ),
+    RANKX ( ALLSELECTED ( Dim_Municipio[MUNICIPIO_UF] ), [Total Concluintes], , DESC, DENSE )
+)
+
+Ranking Crescente Município =
+IF (
+    ISINSCOPE ( Dim_Municipio[MUNICIPIO_UF] ) && [Total Concluintes] > 0,
+    RANKX ( FILTER ( ALLSELECTED ( Dim_Municipio[MUNICIPIO_UF] ), [Total Concluintes] > 0 ), [Total Concluintes], , ASC, DENSE )
+)
+
+// ============================================================
+// 5. Cores
+// ============================================================
+
+// Cor do estado no mapa da página Início, pela posição no ranking
+Cor Mapa Claro =
+VAR Posicao = RANKX ( ALLSELECTED ( Dim_Municipio[NO_UF] ), [Total Concluintes], , DESC, DENSE )
+RETURN SWITCH ( TRUE (), Posicao <= 3, "#0C2543", Posicao <= 8, "#1C5A88", Posicao <= 16, "#1F86A6", "#8FD3E3" )
+
+// Cor do estado no mapa da página Geografia, pela posição no ranking
+Cor Mapa Escuro =
+VAR Posicao = RANKX ( ALLSELECTED ( Dim_Municipio[NO_UF] ), [Total Concluintes], , DESC, DENSE )
+RETURN SWITCH ( TRUE (), Posicao <= 3, "#2BE3F5", Posicao <= 8, "#1BA3C6", Posicao <= 16, "#17698F", "#12425F" )
+
+// ============================================================
+// Perfil
+// ============================================================
+
+// Use com Dim_Perfil[CATEGORIA]. Dados de 2009 a 2024
+Concluintes por Gênero =
+CALCULATE ( SUM ( Fato_Perfil[CONCLUINTES] ), Dim_Perfil[TIPO] = "Gênero" )
+
+// Use com Dim_Perfil[CATEGORIA]. Dados de 2009 a 2024
+Concluintes por Idade =
+CALCULATE ( SUM ( Fato_Perfil[CONCLUINTES] ), Dim_Perfil[TIPO] = "Idade" )
+
+// Use com Dim_Perfil[CATEGORIA]. Dados de 2009 a 2024
+Concluintes por Cor/Raça =
+CALCULATE ( SUM ( Fato_Perfil[CONCLUINTES] ), Dim_Perfil[TIPO] = "Cor/raça" )
+
+// Peso de cada gênero no total de concluintes
+% por Gênero =
+DIVIDE ( [Concluintes por Gênero], CALCULATE ( [Concluintes por Gênero], REMOVEFILTERS ( Dim_Perfil ) ) )
+
+// Peso de cada faixa etária no total de concluintes
+% por Idade =
+DIVIDE ( [Concluintes por Idade], CALCULATE ( [Concluintes por Idade], REMOVEFILTERS ( Dim_Perfil ) ) )
+
+// Peso de cada cor/raça no total, com os não declarados
+% por Cor/Raça =
+DIVIDE ( [Concluintes por Cor/Raça], CALCULATE ( [Concluintes por Cor/Raça], REMOVEFILTERS ( Dim_Perfil ) ) )
+
+// Participação das mulheres entre os concluintes
+% Mulheres =
+DIVIDE (
+    CALCULATE ( [Concluintes por Gênero], Dim_Perfil[CO_PERFIL] IN { 11 } ),
+    CALCULATE ( [Concluintes por Gênero], REMOVEFILTERS ( Dim_Perfil ) )
+)
+
+// Participação de concluintes com 30 anos ou mais
+% 30 anos ou mais =
+DIVIDE (
+    CALCULATE ( [Concluintes por Idade], Dim_Perfil[CO_PERFIL] IN { 24, 25, 26, 27, 28 } ),
+    CALCULATE ( [Concluintes por Idade], REMOVEFILTERS ( Dim_Perfil ) )
+)
+
+// Participação entre quem declarou cor/raça
+% Pretos, Pardos e Indígenas =
+DIVIDE (
+    CALCULATE ( [Concluintes por Cor/Raça], Dim_Perfil[CO_PERFIL] IN { 32, 33, 35 } ),
+    CALCULATE ( [Concluintes por Cor/Raça], REMOVEFILTERS ( Dim_Perfil ), Dim_Perfil[CO_PERFIL] <> 36 )
+)
+
+// Peso de quem não declarou cor/raça. Quanto maior, menos confiável a comparação
+% Cor/Raça Não Declarada =
+DIVIDE (
+    CALCULATE ( [Concluintes por Cor/Raça], Dim_Perfil[CO_PERFIL] IN { 36 } ),
+    CALCULATE ( [Concluintes por Cor/Raça], REMOVEFILTERS ( Dim_Perfil ) )
+)
+
+// ============================================================
+// Outras
+// ============================================================
+
+Média por Instituição =
+DIVIDE ( [Total Concluintes], [Qtd Instituições] )
+
+Crescimento % no Período =
+VAR PrimeiroAno = MIN ( Dim_Calendario[ANO] )
+VAR UltimoAno = MAX ( Dim_Calendario[ANO] )
+VAR Inicio = CALCULATE ( [Total Concluintes], Dim_Calendario[ANO] = PrimeiroAno )
+VAR Fim = CALCULATE ( [Total Concluintes], Dim_Calendario[ANO] = UltimoAno )
+RETURN
+    DIVIDE ( Fim - Inicio, Inicio )
