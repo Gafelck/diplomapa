@@ -5,7 +5,7 @@ from html import escape
 
 import config
 from dados import nome_curso
-from graficos import AZUL, TEAL, barras, linha, mapa, numero, pct, tabela_por_ano, variacao
+from graficos import AZUL, MODELO, TEAL, barras, linha, mapa, numero, pct, tabela_por_ano, variacao
 
 INEP = "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-da-educacao-superior"
 MENU = [("i", "index.html", "Início"), ("c", "cursos/index.html", "Cursos"), ("e", "estados/index.html", "Estados"), ("s", "sobre.html", "Sobre os dados")]
@@ -320,19 +320,28 @@ class Site:
         self.escrever(".nojekyll", "")
 
     def leia_me(self):
+        """Página de apresentação do repositório no GitHub. O texto fica em modelo/README_github.md."""
         d = self.d
-        self.escrever("README.md", f"""# Diplomapa
-
-Quantas pessoas se formam em cada curso de graduação no Brasil, por estado e por ano, de {d.periodo}.
-
-**Site:** {config.SITE}
-
-- {len(d.com_pagina)} páginas de cursos, 27 de estados e a lista completa de {len(d.ranking_cursos)} cursos
-- Fonte: microdados do Censo da Educação Superior (INEP)
-- Tratamento e modelo em Power BI; páginas geradas em Python; HTML, CSS e JavaScript sem bibliotecas
-
-Projeto independente de {config.AUTOR}, sem vínculo com o INEP.
-""")
+        inicio, fim = d.total_por_ano[0], d.total
+        ead = modalidades(d, d.fatos)[1][2]
+        ano = lambda a: d.somar(d.fatos[d.fatos.ANO == a], "NO_REGIAO")
+        regioes = (ano(d.ultimo) / ano(d.primeiro) - 1).drop("Exterior / não informado", errors="ignore").sort_values()
+        privada = d.somar(d.atual, "REDE")["Privada"] / fim
+        sexo = d.perfil.groupby("CO_PERFIL").CONCLUINTES.sum()
+        valores = {
+            "SITE": config.SITE, "AUTOR": config.AUTOR, "GITHUB": config.GITHUB, "PERIODO": d.periodo,
+            "PRIMEIRO": d.primeiro, "ULTIMO": d.ultimo, "ANOS": len(d.anos), "ANO_PERFIL": d.ano_perfil,
+            "CURSOS_COM_PAGINA": len(d.com_pagina), "CURSOS": len(d.ranking_cursos), "PAGINAS": len(self.urls),
+            "TOTAL_INICIO": numero(inicio), "TOTAL_FIM": numero(fim), "CRESCIMENTO": pct(fim / inicio - 1),
+            "EAD_INICIO": pct(ead[0] / inicio), "EAD_FIM": pct(ead[-1] / fim),
+            "REGIAO_MAIS": regioes.index[-1], "REGIAO_MAIS_PCT": pct(regioes.iloc[-1], 0),
+            "REGIAO_MENOS": regioes.index[0], "REGIAO_MENOS_PCT": pct(regioes.iloc[0], 0),
+            "PRIVADA": round(privada * 10), "MULHERES": pct(sexo[11] / (sexo[11] + sexo[12])),
+        }
+        texto = (MODELO / "README_github.md").read_text(encoding="utf-8")
+        for nome, valor in valores.items():
+            texto = texto.replace("{" + nome + "}", str(valor))
+        self.escrever("README.md", texto)
 
     def tudo(self, hoje):
         d = self.d

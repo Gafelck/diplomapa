@@ -33,6 +33,7 @@ Os anos, textos, gráficos e o mapa se ajustam sozinhos. Um curso que entra na l
 | Nome de um curso no site | `config.py`, em `NOMES` |
 | Textos das páginas | `paginas.py` |
 | Cores e aparência | `modelo/estilo.css` |
+| Texto de apresentação do repositório | `modelo/README_github.md` |
 | Cores do mapa | `graficos.py`, em `CORES_MAPA` |
 
 Não apague `cursos_com_pagina.json` nem a pasta `extras`, que guarda o arquivo de verificação do Google.
