@@ -9,6 +9,11 @@ SITE = "https://gafelck.github.io/diplomapa/"
 AUTOR = "Gabriel Jackson"
 GITHUB = "https://github.com/Gafelck"
 
+# Licença da organização dos dados feita no Diplomapa (os dados originais são do INEP).
+# CC BY 4.0: qualquer pessoa pode usar, desde que cite o Diplomapa.
+LICENCA = "https://creativecommons.org/licenses/by/4.0/"
+LICENCA_NOME = "Creative Commons Atribuição 4.0 (CC BY 4.0)"
+
 # Quantos cursos ganham página própria (os que mais formam)
 QTD_CURSOS = 100
 

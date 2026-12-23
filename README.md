@@ -1,14 +1,23 @@
 # Diplomapa
 
-**Quantas pessoas se formam em cada curso de graduação no Brasil?** Um painel em Power BI e um site respondem, por curso, estado, município e ano, de 2009 a 2025.
+**Um site com mapa interativo que mostra quantas pessoas se formam em cada curso de graduação no Brasil.** Toque em um estado, veja os municípios e filtre por curso, ano, rede pública ou privada e modalidade.
 
-### [Abrir o site](https://gafelck.github.io/diplomapa/)
+### [Abrir o mapa](https://gafelck.github.io/diplomapa/mapa.html) · [Abrir o site](https://gafelck.github.io/diplomapa/)
 
-![Página inicial do painel](painel_power_bi/imagens/01_inicio.jpg)
+[![Mapa interativo com zoom no Pará, mostrando os formados por município](painel_power_bi/imagens/00_mapa_site.jpg)](https://gafelck.github.io/diplomapa/mapa.html)
 
-## O problema
+## O que dá para ver no site
 
-A resposta é pública, mas está espalhada em arquivos brutos do INEP, grandes e difíceis de comparar. O formato deles também muda de um ano para outro. O Diplomapa reúne 17 edições do Censo da Educação Superior em um só lugar.
+- **Mapa interativo:** formados por estado e município, com filtros de curso, ano, rede e modalidade.
+- **Cursos:** quantas pessoas cada curso forma, em quais estados e em quais instituições.
+- **Estados:** os cursos, municípios e instituições que mais formam.
+- **Histórico:** a evolução ano a ano, de 2009 a 2025.
+
+O link do mapa guarda os filtros. Exemplo: [formados em Direito no Pará](https://gafelck.github.io/diplomapa/mapa.html#uf=PA&curso=direito).
+
+## Por que existe
+
+O INEP publica esses números, mas em arquivos brutos, grandes e difíceis de comparar. O formato deles também muda de um ano para outro. O Diplomapa reúne 17 edições do Censo da Educação Superior em um só lugar: um painel em Power BI, que trata os dados, e o site, feito a partir dele.
 
 ## Principais achados
 
@@ -26,7 +35,9 @@ A resposta é pública, mas está espalhada em arquivos brutos do INEP, grandes 
 4. **Conferência:** o total de cada ano foi comparado com o arquivo original do INEP.
 5. **Site, em Python:** um programa lê o arquivo do Power BI e gera 132 páginas prontas, com 100 cursos e os 27 estados.
 
-## O painel
+## O painel em Power BI
+
+![Página inicial do painel](painel_power_bi/imagens/01_inicio.jpg)
 
 | Página | O que responde |
 |---|---|
@@ -53,7 +64,7 @@ O arquivo `.pbix` está em [Releases](https://github.com/Gafelck/diplomapa/relea
 |---|---|
 | [`painel_power_bi/medidas.dax`](painel_power_bi/medidas.dax) | As 36 medidas do painel |
 | [`painel_power_bi/consultas_power_query.pq`](painel_power_bi/consultas_power_query.pq) | Leitura e tratamento dos dados |
-| [`painel_power_bi/imagens`](painel_power_bi/imagens) | As 8 páginas do painel |
+| [`painel_power_bi/imagens`](painel_power_bi/imagens) | Imagens do mapa e das 8 páginas do painel |
 | [`diplomapa_gerador`](diplomapa_gerador) | Programa em Python que gera o site |
 | `index.html`, `mapa.html`, `cursos`, `estados`, `dados` e `assets` | O site publicado |
 
