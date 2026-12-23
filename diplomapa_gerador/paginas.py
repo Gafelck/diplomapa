@@ -4,11 +4,11 @@ import json
 from html import escape
 
 import config
-from dados import nome_curso
-from graficos import AZUL, MODELO, TEAL, barras, linha, mapa, numero, pct, tabela_por_ano, variacao
+from dados import nome_curso, slug
+from graficos import ALTURA, AZUL, LARGURA, MODELO, TEAL, barras, linha, mapa, numero, pct, tabela_por_ano, variacao
 
 INEP = "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-da-educacao-superior"
-MENU = [("i", "index.html", "Início"), ("c", "cursos/index.html", "Cursos"), ("e", "estados/index.html", "Estados"), ("s", "sobre.html", "Sobre os dados")]
+MENU = [("i", "index.html", "Início"), ("m", "mapa.html", "Mapa"), ("c", "cursos/index.html", "Cursos"), ("e", "estados/index.html", "Estados"), ("s", "sobre.html", "Sobre")]
 CAMPO_BUSCA = ('<div class="busca"><label for="busca">Procure um curso ou estado</label><input id="busca" type="search" autocomplete="off" '
                'placeholder="Ex.: Enfermagem ou Pará"><ul id="achados" hidden></ul></div>')
 
@@ -83,6 +83,29 @@ def modalidades(d, tabela):
             ("A distância (EaD)", TEAL, d.serie(tabela[tabela.TP_MODALIDADE_ENSINO == 2]))]
 
 
+def redes(d, tabela):
+    return [("Rede privada", TEAL, d.serie(tabela[tabela.REDE == "Privada"])), ("Rede pública", AZUL, d.serie(tabela[tabela.REDE == "Pública"]))]
+
+
+def dois_graficos(d, tabela, lugar):
+    """Histórico lado a lado: modalidade e rede, com uma tabela só para os dois."""
+    modal, rede = modalidades(d, tabela), redes(d, tabela)
+    return (f'<div class="g2" style="margin-top:24px"><div><h3>Presencial e a distância</h3>{linha(d.anos, modal, f"Formados {lugar} por ano, presencial e a distância, de {d.periodo}")}</div>'
+            f'<div><h3>Rede pública e privada</h3>{linha(d.anos, rede, f"Formados {lugar} por ano, na rede pública e na privada, de {d.periodo}")}</div></div>'
+            + tabela_por_ano(d.anos, [("Total", "", d.serie(tabela))] + modal + rede))
+
+
+def atalhos(itens):
+    """Menu da própria página. itens: lista de (id da seção, texto)."""
+    return '<nav class="atalhos" aria-label="Nesta página"><div class="w">' + "".join(f'<a href="#{i}">{t}</a>' for i, t in itens) + "</div></nav>"
+
+
+def no_mapa(d, uf=None, curso=None, municipio=None):
+    """Endereço do mapa interativo já com os filtros escolhidos."""
+    filtros = [("uf", d.sigla[uf] if uf else None), ("mun", municipio), ("curso", slug(nome_curso(curso)) if curso else None)]
+    return "@/mapa.html#" + "&".join(f"{k}={v}" for k, v in filtros if v)
+
+
 def link_curso(d, curso):
     return f"@/cursos/{d.endereco_curso[curso]}.html" if curso in d.endereco_curso else None
 
@@ -103,7 +126,7 @@ def secao_perfil(d, tabela):
               ("40 a 49 anos", q(26), None), ("50 anos ou mais", q(27) + q(28), None)]
     cores = sorted([(d.categorias_perfil[k], q(k), None) for k in range(31, 36)], key=lambda x: -x[1])
     declararam, nao_informaram = sum(v for _, v, _ in cores), q(36)
-    return f'''<section class="cor"><div class="w"><h2>Quem se forma</h2><p>Perfil dos {numero(total)} formados de {d.ano_perfil}, último ano em que o INEP divulgou esses dados sem ocultar grupos pequenos.</p><div class="g3">
+    return f'''<section class="cor" id="perfil"><div class="w"><h2>Quem se forma</h2><p>Perfil dos {numero(total)} formados de {d.ano_perfil}, último ano em que o INEP divulgou esses dados sem ocultar grupos pequenos.</p><div class="g3">
 <div><h3>Mulheres e homens</h3>{barras([("Mulheres", mulheres, None), ("Homens", homens, None)], total)}</div><div><h3>Idade</h3>{barras(idades, sum(v for _, v, _ in idades))}</div>
 <div><h3>Cor ou raça</h3>{barras(cores, declararam or 1)}<p class="sub" style="font-size:14px">Percentuais entre quem declarou. {pct(nao_informaram / (declararam + nao_informaram))} não informaram.</p></div></div></div></section>'''
 
@@ -119,7 +142,7 @@ class Site:
         (self.saida / arquivo).write_text(texto, encoding="utf-8", newline="\n")
 
     # ---------- moldura comum: cabeçalho, menu, rodapé e o que o Google lê ----------
-    def pagina(self, arquivo, titulo, descricao, corpo, menu="", migalha=None, conjunto=None, busca=False, no_google=True):
+    def pagina(self, arquivo, titulo, descricao, corpo, menu="", migalha=None, conjunto=None, busca=False, no_google=True, codigo=""):
         d = self.d
         raiz = "../" if "/" in arquivo else ""
         url = config.SITE + ("" if arquivo == "index.html" else arquivo)
@@ -153,7 +176,7 @@ class Site:
 <header><div class="w"><a class="logo" href="{raiz}index.html"><img src="{raiz}assets/icone.svg" width="34" height="34" alt=""><span>Diplo<b>mapa</b></span></a><nav aria-label="Principal">{links}</nav></div></header>
 <main id="conteudo">{corpo.replace("@/", raiz)}</main>
 <footer><div class="w"><p>Fonte: microdados do Censo da Educação Superior, INEP, {d.periodo}. Só cursos de graduação.</p><p>Projeto independente de {config.AUTOR}, sem vínculo com o INEP. <a href="{config.GITHUB}">GitHub</a> · <a href="{raiz}sobre.html">Como os dados foram tratados</a></p></div></footer>
-{codigo_busca}<script src="{raiz}assets/site.js"></script></body></html>''')
+{codigo_busca}<script src="{raiz}assets/site.js"></script>{codigo.replace("@/", raiz)}</body></html>''')
 
     # ---------- página inicial ----------
     def inicio(self):
@@ -167,11 +190,12 @@ class Site:
         cursos10 = [(nome_curso(c), v, link_curso(d, c)) for c, v in d.ranking_cursos.iloc[:10].items()]
         estados10 = [(u, v, link_estado(d, u)) for u, v in estados.iloc[:10].items()]
         corpo = f'''<div class="topo"><div class="w duas"><div class="pilha"><h1>Quantas pessoas se formam em cada curso no Brasil?</h1><div class="grande">{numero(total)}<small>pessoas concluíram uma graduação em {d.ultimo}{frase_do_ano(d, serie)}</small></div>{CAMPO_BUSCA}</div>
-<div>{mapa(d, estados.to_dict())}<p style="font-size:15px;margin-top:8px">Toque em um estado para ver os números dele.</p></div></div></div>
-<section><div class="w"><h2>{titulo_ead(ead[-1] / total)}</h2><p>Em {d.primeiro}, {pct(ead[0] / serie[0], 0)} dos formados vinham de cursos EaD. Em {d.ultimo}, foram {pct(ead[-1] / total, 0)}. {frase_presencial(d, presencial)}</p>{linha(d.anos, modal, f"Formados por ano, presencial e a distância, de {d.periodo}")}{tabela_por_ano(d.anos, [("Total", "", serie)] + modal)}</div></section>
-<section class="cor"><div class="w g2"><div><h2>Os cursos que mais formam</h2><p class="sub">Formados em {d.ultimo} e peso no total do país.</p>{barras(cursos10, total)}<p style="margin-top:20px"><a href="@/cursos/index.html">Ver todos os cursos</a></p></div>
-<div><h2>Os estados que mais formam</h2><p class="sub">{lider} concentra {pct(estados.iloc[0] / total, 0)} dos formados.</p>{barras(estados10, total)}<p style="margin-top:20px"><a href="@/estados/index.html">Ver os 27 estados</a></p></div></div></section>
-<section><div class="w g2"><div><h2>A rede privada forma {round(rede["Privada"] / total * 10)} em cada 10</h2>{barras([(r, int(v), None) for r, v in rede.items()], total)}</div><div><h2>Sobre os números</h2><div class="texto"><p>Os dados vêm dos microdados do Censo da Educação Superior, do INEP. Aqui eles aparecem prontos para consulta, sem precisar baixar nem tratar arquivos.</p><p><a href="@/sobre.html">Entenda como ler os números e quais são os limites deles</a></p></div></div></div></section>''' + secao_perfil(d, d.perfil)
+<div>{mapa(d, estados.to_dict(), destino=lambda u: no_mapa(d, u))}<p style="font-size:15px;margin-top:8px">Toque em um estado para dar zoom e ver os municípios.</p><a class="botao" href="@/mapa.html">Abrir o mapa com filtros</a></div></div></div>
+{atalhos([("historico", "Histórico"), ("cursos", "Cursos"), ("estados", "Estados"), ("perfil", "Quem se forma"), ("dados", "Sobre os números")])}
+<section id="historico"><div class="w"><h2>{titulo_ead(ead[-1] / total)}</h2><p>Em {d.primeiro}, {pct(ead[0] / serie[0], 0)} dos formados vinham de cursos EaD. Em {d.ultimo}, foram {pct(ead[-1] / total, 0)}. {frase_presencial(d, presencial)} A rede privada forma {round(rede["Privada"] / total * 10)} em cada 10 pessoas.</p>{dois_graficos(d, d.fatos, "no Brasil")}</div></section>
+<section class="cor"><div class="w g2"><div id="cursos"><h2>Os cursos que mais formam</h2><p class="sub">Formados em {d.ultimo} e peso no total do país.</p>{barras(cursos10, total)}<p style="margin-top:20px"><a href="@/cursos/index.html">Ver todos os cursos</a></p></div>
+<div id="estados"><h2>Os estados que mais formam</h2><p class="sub">{lider} concentra {pct(estados.iloc[0] / total, 0)} dos formados.</p>{barras(estados10, total)}<p style="margin-top:20px"><a href="@/estados/index.html">Ver os 27 estados</a></p></div></div></section>
+''' + secao_perfil(d, d.perfil) + '''<section id="dados"><div class="w"><h2>Sobre os números</h2><div class="texto"><p>Os dados vêm dos microdados do Censo da Educação Superior, do INEP. Aqui eles aparecem prontos para consulta, sem precisar baixar nem tratar arquivos.</p><p><a href="@/sobre.html">Entenda como ler os números e quais são os limites deles</a></p></div></div></section>'''
         self.pagina("index.html", "Diplomapa: quantas pessoas se formam em cada curso no Brasil",
                     f"Em {d.ultimo}, {numero(total)} pessoas se formaram na graduação no Brasil. Veja os números por curso, estado e ano, de {d.periodo}, com dados do INEP.",
                     corpo, "i", conjunto=f"Formados na graduação no Brasil, {d.periodo}", busca=True)
@@ -203,12 +227,17 @@ class Site:
             itens = "".join(f'<li><a href="{link_curso(d, c)}">{escape(nome_curso(c))}</a></li>' for c in vizinhos)
             outros = f'<section><div class="w"><h2>Outros cursos da área</h2><p>{escape(areas[curso])}.</p><ul class="lista">{itens}</ul></div></section>'
         esquerda = (f'<h1>Quantas pessoas se formam em {escape(nome)}?</h1><div class="grande">{numero(total)}<small>formados no Brasil em {d.ultimo}{frase_do_ano(d, serie)}</small></div>{aviso}{numeros}')
-        desenho = mapa(d, estados.to_dict(), rotulo="formados em " + nome)
+        desenho = (mapa(d, estados.to_dict(), rotulo="formados em " + nome, destino=lambda u: no_mapa(d, u, curso))
+                   + f'<a class="botao" href="{no_mapa(d, curso=curso)}">Ver por município, ano e rede</a>')
+        secoes = [("historico", "Histórico"), ("estados", "Estados"), ("instituicoes", "Instituições")]
+        perfil = secao_perfil(d, d.perfil[d.perfil.NO_CINE_ROTULO == curso])
+        secoes += [("perfil", "Quem se forma")] if perfil else []
         corpo = f'''<div class="topo"><div class="w">{caminho(migalha)}{topo(esquerda, f"<div>{desenho}</div>")}</div></div>
-<section><div class="w"><h2>Formados em {escape(nome)} por ano</h2><p>{frase_do_periodo(d, serie)}</p>{linha(d.anos, [("Formados", TEAL, serie)], f"Formados em {nome} por ano, de {d.periodo}")}{tabela_por_ano(d.anos, [("Total", "", serie)] + modal)}</div></section>
-<section class="cor"><div class="w"><h2>Formados em {escape(nome)} por estado</h2><p>{estados.index[0]} lidera, com {numero(estados.iloc[0])} formados, ou {pct(estados.iloc[0] / total)} do total do curso.</p><div class="rola" style="margin-top:18px"><table><thead><tr><th>Estado</th><th class="n">{d.ultimo}</th><th class="n">{d.anterior}</th><th class="n op">Peso no curso</th></tr></thead><tbody>{linhas}</tbody></table></div></div></section>
-<section><div class="w"><h2>Instituições que mais formam em {escape(nome)}</h2><p>As dez maiores em {d.ultimo}, somando todas as unidades e polos.</p>{barras(faculdades, total)}</div></section>
-{secao_perfil(d, d.perfil[d.perfil.NO_CINE_ROTULO == curso])}
+{atalhos(secoes)}
+<section id="historico"><div class="w"><h2>Formados em {escape(nome)} por ano</h2><p>{frase_do_periodo(d, serie)}</p>{dois_graficos(d, todos, "em " + nome)}</div></section>
+<section class="cor" id="estados"><div class="w"><h2>Formados em {escape(nome)} por estado</h2><p>{estados.index[0]} lidera, com {numero(estados.iloc[0])} formados, ou {pct(estados.iloc[0] / total)} do total do curso.</p><div class="rola" style="margin-top:18px"><table><thead><tr><th>Estado</th><th class="n">{d.ultimo}</th><th class="n">{d.anterior}</th><th class="n op">Peso no curso</th></tr></thead><tbody>{linhas}</tbody></table></div></div></section>
+<section id="instituicoes"><div class="w"><h2>Instituições que mais formam em {escape(nome)}</h2><p>As dez maiores em {d.ultimo}, somando todas as unidades e polos.</p>{barras(faculdades, total)}</div></section>
+{perfil}
 {outros}'''
         self.pagina(arquivo, f"Formados em {nome} no Brasil: números de {d.periodo} | Diplomapa",
                     f"{numero(total)} pessoas se formaram em {nome} no Brasil em {d.ultimo}. Veja a evolução desde {d.primeiro}, os números por estado e as instituições que mais formam.",
@@ -225,12 +254,12 @@ class Site:
         linhas = ""
         for i, (curso, v) in enumerate(ranking.items()):
             nome, link = escape(nome_curso(curso)), link_curso(d, curso)
-            nome = f'<a href="{link}">{nome}</a>' if link else nome
+            nome = f'<a href="{link or no_mapa(d, curso=curso)}">{nome}</a>'
             linhas += f'<tr><td>{i + 1}º</td><td>{nome}</td><td class="n">{numero(v)}</td><td class="n op">{pct(v / d.total, 2)}</td></tr>'
         migalha = [("Início", "index.html"), ("Cursos", "cursos/index.html")]
         self.pagina("cursos/index.html", "Todos os cursos de graduação e quantas pessoas formam | Diplomapa",
                     f"Ranking dos {len(ranking)} cursos de graduação do Brasil pelo número de formados em {d.ultimo}. {a}, {b} e {c} lideram.",
-                    f'''<div class="topo"><div class="w pilha">{caminho(migalha)}<h1>Quantas pessoas cada curso forma</h1><p>{a} lidera, com {numero(ranking.iloc[0])} formados em {d.ultimo}. {frase} dos formados do país.</p>{CAMPO_BUSCA}</div></div><section><div class="w"><h2>Os {len(ranking)} cursos, do maior para o menor</h2><div class="rola" style="margin-top:18px"><table><thead><tr><th>Posição</th><th>Curso</th><th class="n">Formados em {d.ultimo}</th><th class="n op">Peso no total</th></tr></thead><tbody>{linhas}</tbody></table></div></div></section>''',
+                    f'''<div class="topo"><div class="w pilha">{caminho(migalha)}<h1>Quantas pessoas cada curso forma</h1><p>{a} lidera, com {numero(ranking.iloc[0])} formados em {d.ultimo}. {frase} dos formados do país. Os outros abrem no mapa.</p>{CAMPO_BUSCA}</div></div><section><div class="w"><h2>Os {len(ranking)} cursos, do maior para o menor</h2><div class="rola" style="margin-top:18px"><table><thead><tr><th>Posição</th><th>Curso</th><th class="n">Formados em {d.ultimo}</th><th class="n op">Peso no total</th></tr></thead><tbody>{linhas}</tbody></table></div></div></section>''',
                     "c", migalha, busca=True)
 
     # ---------- uma página por estado ----------
@@ -248,23 +277,28 @@ class Site:
         numeros = [("Posição entre os estados", f"{d.posicao_estado[uf]}º"), ("Peso no total do país", pct(total / d.total)),
                    ("Formados a distância", pct(modal[1][2][-1] / total)), ("Na rede pública", pct(atual[atual.REDE == "Pública"].CONCLUINTES.sum() / total))]
         if eh_df:
-            ao_lado = f'<div><h2>Instituições que mais formam</h2><p class="sub">Formados em {d.ultimo}, somando unidades e polos no DF.</p>{barras(faculdades, total)}</div>'
+            ao_lado = f'<div id="instituicoes"><h2>Instituições que mais formam</h2><p class="sub">Formados em {d.ultimo}, somando unidades e polos no DF.</p>{barras(faculdades, total)}</div>'
             abaixo = ""
         else:
             numeros.append(("Formados na capital", pct(atual[atual.IN_CAPITAL.astype(int) == 1].CONCLUINTES.sum() / total)))
-            cidades = [(c.rsplit(" - ", 1)[0], v, None) for c, v in d.somar(atual, "MUNICIPIO_UF").iloc[:10].items()]
-            ao_lado = f'<div><h2>Onde as pessoas se formam</h2><p class="sub">Municípios {do_estado} com mais formados em {d.ultimo}.</p>{barras(cidades, total)}</div>'
-            abaixo = f'<section><div class="w"><h2>Instituições que mais formam {no_estado}</h2><p>As dez maiores em {d.ultimo}, contando só os formados no estado.</p>{barras(faculdades, total)}</div></section>'
+            nomes = dict(zip(atual.CO_MUNICIPIO, atual.MUNICIPIO_UF))
+            cidades = [(nomes[c].rsplit(" - ", 1)[0], v, no_mapa(d, uf, municipio=int(c))) for c, v in d.somar(atual, "CO_MUNICIPIO").iloc[:10].items()]
+            ao_lado = f'<div id="municipios"><h2>Onde as pessoas se formam</h2><p class="sub">Municípios {do_estado} com mais formados em {d.ultimo}.</p>{barras(cidades, total)}<p style="margin-top:20px"><a href="{no_mapa(d, uf)}">Ver todos os municípios no mapa</a></p></div>'
+            abaixo = f'<section id="instituicoes"><div class="w"><h2>Instituições que mais formam {no_estado}</h2><p>As dez maiores em {d.ultimo}, contando só os formados no estado.</p>{barras(faculdades, total)}</div></section>'
         vizinhos = "".join(f'<li><a href="{link_estado(d, u)}">{u}</a>: {numero(v)}</li>' for u, v in d.ranking_estados.items() if d.regiao[u] == d.regiao[uf] and u != uf)
         migalha = [("Início", "index.html"), ("Estados", "estados/index.html"), (uf, arquivo)]
         esquerda = f'<h1>Quantas pessoas se formam {no_estado}?</h1><div class="grande">{numero(total)}<small>pessoas concluíram uma graduação {no_estado} em {d.ultimo}{frase_do_ano(d, serie)}</small></div>{destaques(numeros)}'
-        desenho = mapa(d, d.ranking_estados.to_dict(), foco=uf, legenda=False)
+        botao = "Filtrar por curso, ano e rede" if eh_df else "Dar zoom e ver os municípios"
+        desenho = mapa(d, d.ranking_estados.to_dict(), foco=uf, legenda=False) + f'<a class="botao" href="{no_mapa(d, uf)}">{botao}</a>'
+        perfil = secao_perfil(d, d.perfil[d.perfil.NO_UF == uf])
+        secoes = [("historico", "Histórico"), ("cursos", "Cursos")] + ([] if eh_df else [("municipios", "Municípios")]) + [("instituicoes", "Instituições")] + ([("perfil", "Quem se forma")] if perfil else [])
         brasil = pct(crescimento(d.total, d.total_por_ano[0]), 0)
         corpo = f'''<div class="topo"><div class="w">{caminho(migalha)}{topo(esquerda, f"<div>{desenho}</div>")}</div></div>
-<section><div class="w"><h2>Formados {no_estado} por ano</h2><p>{frase_do_periodo(d, serie)} No Brasil, o crescimento no período foi de {brasil}.</p>{linha(d.anos, modal, f"Formados {no_estado} por ano, presencial e a distância, de {d.periodo}")}{tabela_por_ano(d.anos, [("Total", "", serie)] + modal)}</div></section>
-<section class="cor"><div class="w g2"><div><h2>Cursos que mais formam {no_estado}</h2><p class="sub">Formados em {d.ultimo} e peso no total do estado.</p>{barras(cursos, total)}</div>{ao_lado}</div></section>
+{atalhos(secoes)}
+<section id="historico"><div class="w"><h2>Formados {no_estado} por ano</h2><p>{frase_do_periodo(d, serie)} No Brasil, o crescimento no período foi de {brasil}.</p>{dois_graficos(d, todos, no_estado)}</div></section>
+<section class="cor"><div class="w g2"><div id="cursos"><h2>Cursos que mais formam {no_estado}</h2><p class="sub">Formados em {d.ultimo} e peso no total do estado.</p>{barras(cursos, total)}</div>{ao_lado}</div></section>
 {abaixo}
-{secao_perfil(d, d.perfil[d.perfil.NO_UF == uf])}
+{perfil}
 <section><div class="w"><h2>Outros estados da região {d.regiao[uf]}</h2><ul class="lista">{vizinhos}</ul></div></section>'''
         self.pagina(arquivo, f"Formados no ensino superior {no_estado}: números de {d.periodo} | Diplomapa",
                     f"{numero(total)} pessoas se formaram na graduação {no_estado} em {d.ultimo}. Veja os cursos, as cidades e as instituições que mais formam e a evolução desde {d.primeiro}.",
@@ -285,6 +319,29 @@ class Site:
                     f'''<div class="topo"><div class="w">{caminho(migalha)}{topo(esquerda, mapa(d, ranking.to_dict()))}</div></div><section><div class="w"><h2>Os 27 estados em {d.ultimo}</h2><div class="rola" style="margin-top:18px"><table><thead><tr><th>Estado</th><th class="n">{d.ultimo}</th><th class="n">{d.primeiro}</th><th class="n">Crescimento</th><th class="n op">Peso no país</th></tr></thead><tbody>{linhas}</tbody></table></div><p>A soma dos estados é um pouco menor que o total do país, porque {numero(d.total - ranking.sum())} formados estão no exterior ou sem local informado.</p></div></section>''',
                     "e", migalha, busca=True)
 
+    # ---------- mapa interativo (os números são preenchidos pelo assets/mapa.js) ----------
+    def mapa_interativo(self):
+        d = self.d
+        botoes = lambda chave, itens: '<div class="seg" role="group" aria-label="' + chave[1] + '">' + "".join(
+            f'<button type="button" data-f="{chave[0]}" value="{v}" aria-pressed="{str(not v).lower()}">{t}</button>' for v, t in itens) + "</div>"
+        corpo = f'''<div class="topo" id="painel"><div class="w"><div id="erro" role="alert" hidden>Não foi possível carregar os números. <button type="button" class="acao" id="tentar">Tentar de novo</button></div>
+<div class="quadro"><div class="filtros"><div class="largo"><label for="f-curso">Curso</label><select id="f-curso"><option value="">Todos os cursos</option></select></div>
+<div><label for="f-uf">Estado</label><select id="f-uf"><option value="">Brasil inteiro</option></select></div>
+<div><label for="f-mun">Município</label><select id="f-mun" disabled><option value="">Escolha um estado</option></select></div>
+<div class="largo"><label for="f-ano">Ano <output id="f-ano-num">{d.ultimo}</output></label><input id="f-ano" type="range" min="{d.primeiro}" max="{d.ultimo}" step="1" value="{d.ultimo}"></div>
+<div class="largo"><span class="rot">Rede</span>{botoes(("rede", "Rede"), [("", "Todas"), ("pub", "Pública"), ("pri", "Privada")])}</div>
+<div class="largo"><span class="rot">Modalidade</span>{botoes(("mod", "Modalidade"), [("", "Todas"), ("1", "Presencial"), ("2", "EaD"), ("3", "Semipres.")])}</div></div>
+<div class="info pilha" aria-live="polite"><h1 id="titulo">Formados por estado e município</h1><div class="grande" id="valor">{numero(d.total)}</div><p id="contexto">pessoas formadas em {d.ultimo}.</p></div>
+<div class="lado"><div id="mapa" style="--prop:{LARGURA + 62:.0f}/{ALTURA + 6:.0f}"><button type="button" class="acao" id="voltar" hidden>← Brasil</button>{mapa(d, d.ranking_estados.to_dict(), legenda=False)}<div id="mapa-dica" hidden></div></div><ul class="leg" id="legenda" aria-label="Posição no ranking"></ul><p id="ajuda" style="font-size:15px;margin-top:8px">Toque em um estado para dar zoom e ver os municípios.</p></div>
+<div class="extra"><button type="button" class="acao" id="limpar" hidden>Limpar filtros</button><p id="pagina" hidden><a href="@/index.html"></a></p></div></div>
+<noscript><p>Para usar os filtros, ative o JavaScript. Sem ele, veja os números <a href="@/estados/index.html">por estado</a> e <a href="@/cursos/index.html">por curso</a>.</p></noscript></div></div>
+<section><div class="w g2"><div><h2 id="t-lugares">Estados que mais formam</h2><div id="lugares"></div></div><div><h2 id="t-cursos">Cursos que mais formam no Brasil</h2><div id="cursos"></div></div></div></section>
+<section class="cor"><div class="w"><h2 id="t-hist">Histórico, de {d.periodo}</h2><div id="hist"></div></div></section>
+<section><div class="w"><h2>Como ler o mapa</h2><ul class="texto"><li><b>Município</b> é onde o curso é oferecido, não onde a pessoa mora. No ensino a distância, vale o polo.</li><li>A cor mostra a posição no ranking, com os filtros escolhidos.</li><li>O endereço da página guarda os filtros. Copie o link para compartilhar.</li></ul></div></section>'''
+        self.pagina("mapa.html", "Mapa dos formados por estado e município | Diplomapa",
+                    f"Mapa interativo com o número de formados na graduação por estado, município, curso e ano, de {d.periodo}, na rede pública e na privada.",
+                    corpo, "m", [("Início", "index.html"), ("Mapa", "mapa.html")], f"Formados na graduação por município, {d.periodo}", codigo='<script src="@/assets/mapa.js"></script>')
+
     # ---------- textos fixos ----------
     def sobre(self):
         d = self.d
@@ -292,7 +349,7 @@ class Site:
                     "De onde vêm os números do Diplomapa, como foram tratados e quais são os limites dos dados do Censo da Educação Superior do INEP.",
                     f'''<div class="topo"><div class="w pilha"><h1>De onde vêm os números e como ler</h1><p>Quantas pessoas se formam em cada curso no Brasil? A resposta existe, mas está espalhada em arquivos brutos do INEP, grandes e difíceis de comparar. O Diplomapa reúne {len(d.anos)} anos desses arquivos em páginas simples.</p></div></div>
 <section><div class="w g2"><div><h2>Como ler</h2><ul class="texto"><li><b>Formado</b> é quem concluiu o curso naquele ano. O INEP usa o termo “concluinte”.</li><li><b>Nível:</b> só cursos de graduação (bacharelado, licenciatura e tecnólogo). Pós-graduação e cursos sequenciais ficam de fora.</li><li><b>Local:</b> é onde o curso é oferecido, não onde a pessoa mora. No ensino a distância, vale o polo.</li><li><b>Curso:</b> os nomes seguem a classificação Cine Brasil, que agrupa cursos parecidos. Quando o nome oficial é pouco conhecido, usamos o mais comum e avisamos na página.</li></ul></div>
-<div><h2>Limites</h2><ul class="texto"><li>Gênero, idade e cor ou raça vão até {d.ano_perfil}. Em 2025, o INEP passou a ocultar grupos de até 3 pessoas nesses dados.</li><li>Uma pessoa que conclui dois cursos no mesmo ano conta duas vezes.</li><li>Uma queda em um ano pode refletir atrasos ou mudanças na coleta, e não só menos formados.</li><li>O número de formados não mostra quantos trabalham na área.</li></ul></div></div></section>
+<div><h2>Limites</h2><ul class="texto"><li>Gênero, idade e cor ou raça vão até {d.ano_perfil}. Em 2025, o INEP passou a ocultar grupos de até 3 pessoas nesses dados.</li><li>O contorno dos municípios vem do IBGE. Os criados há pouco tempo podem não aparecer no desenho, mas estão nas listas.</li><li>Uma pessoa que conclui dois cursos no mesmo ano conta duas vezes.</li><li>Uma queda em um ano pode refletir atrasos ou mudanças na coleta, e não só menos formados.</li><li>O número de formados não mostra quantos trabalham na área.</li></ul></div></div></section>
 <section class="cor"><div class="w g2"><div><h2>Fonte e tratamento</h2><div class="texto"><p>Os dados são os <a href="{INEP}">microdados do Censo da Educação Superior</a>, do INEP, de {d.periodo}.</p><p>Os arquivos de cada ano têm formatos diferentes. Eles foram padronizados e unidos em um só modelo no Power BI, e o total de cada ano foi comparado com o arquivo original.</p></div></div><div><h2>Quem fez</h2><div class="texto"><p>{config.AUTOR}, analista de dados. O projeto é independente e não tem vínculo com o INEP.</p><p><a href="{config.GITHUB}">{config.GITHUB.removeprefix("https://")}</a></p></div></div></div></section>''',
                     "s", [("Início", "index.html"), ("Sobre os dados", "sobre.html")])
 
@@ -302,7 +359,7 @@ class Site:
         # esta página pode abrir em qualquer pasta, então os links dela precisam do endereço completo
         texto = (self.saida / "404.html").read_text(encoding="utf-8")
         for atributo in ("href", "src"):
-            for alvo in ("assets/", "index.html", "cursos/", "estados/", "sobre.html"):
+            for alvo in ("assets/", "index.html", "cursos/", "estados/", "mapa.html", "sobre.html"):
                 texto = texto.replace(f'{atributo}="{alvo}', f'{atributo}="{config.SITE}{alvo}')
         self.escrever("404.html", texto)
 
@@ -346,6 +403,7 @@ class Site:
     def tudo(self, hoje):
         d = self.d
         self.inicio()
+        self.mapa_interativo()
         areas = {c: d.area(c) for c in d.com_pagina}
         for c in d.com_pagina:
             self.curso(c, areas)

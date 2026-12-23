@@ -1,6 +1,6 @@
 # Diplomapa
 
-**Quantas pessoas se formam em cada curso de graduação no Brasil?** Um painel em Power BI e um site respondem, por curso, estado e ano, de 2009 a 2025.
+**Quantas pessoas se formam em cada curso de graduação no Brasil?** Um painel em Power BI e um site respondem, por curso, estado, município e ano, de 2009 a 2025.
 
 ### [Abrir o site](https://gafelck.github.io/diplomapa/)
 
@@ -24,7 +24,7 @@ A resposta é pública, mas está espalhada em arquivos brutos do INEP, grandes 
 2. **Modelo, no Power BI:** duas tabelas de fatos e nove dimensões, com 17 relacionamentos.
 3. **Medidas, em DAX:** 36 medidas de totais, participação, variação anual, crescimento e rankings.
 4. **Conferência:** o total de cada ano foi comparado com o arquivo original do INEP.
-5. **Site, em Python:** um programa lê o arquivo do Power BI e gera 81 páginas prontas, com 50 cursos e os 27 estados.
+5. **Site, em Python:** um programa lê o arquivo do Power BI e gera 132 páginas prontas, com 100 cursos e os 27 estados.
 
 ## O painel
 
@@ -55,7 +55,7 @@ O arquivo `.pbix` está em [Releases](https://github.com/Gafelck/diplomapa/relea
 | [`painel_power_bi/consultas_power_query.pq`](painel_power_bi/consultas_power_query.pq) | Leitura e tratamento dos dados |
 | [`painel_power_bi/imagens`](painel_power_bi/imagens) | As 8 páginas do painel |
 | [`diplomapa_gerador`](diplomapa_gerador) | Programa em Python que gera o site |
-| `index.html`, `cursos`, `estados` e `assets` | O site publicado |
+| `index.html`, `mapa.html`, `cursos`, `estados`, `dados` e `assets` | O site publicado |
 
 Os microdados não estão aqui por causa do tamanho. Eles são públicos e podem ser baixados no portal do INEP.
 

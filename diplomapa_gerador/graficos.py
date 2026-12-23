@@ -70,27 +70,74 @@ CONTORNOS = _ler_contornos()
 DESENHOS = {uf: "".join("M" + "L".join(f"{x:g} {y:g}" for x, y in a) + "Z" for a in aneis) for uf, aneis in CONTORNOS.items()}
 LARGURA = max(x for aneis in CONTORNOS.values() for a in aneis for x, _ in a)
 ALTURA = max(y for aneis in CONTORNOS.values() for a in aneis for _, y in a)
+VISTA = f"-3 -3 {LARGURA + 62:.0f} {ALTURA + 6:.0f}"  # sobra à direita para as siglas do Nordeste
 
 
 def cor_da_posicao(p):
     return CORES_MAPA[0 if p <= 3 else 1 if p <= 8 else 2 if p <= 16 else 3]
 
 
-def mapa(d, valores, legenda=True, foco=None, rotulo="formados"):
+# Estados pequenos: a sigla fica fora do desenho, ligada por uma linha. (x, y) da sigla no mapa
+SIGLAS_FORA = {"Rio Grande do Norte": (638, 172), "Paraíba": (642, 194), "Pernambuco": (642, 216), "Alagoas": (630, 238),
+               "Sergipe": (606, 260), "Espírito Santo": (560, 398), "Rio de Janeiro": (530, 446), "Distrito Federal": (384, 316)}
+
+
+def _centro(aneis):
+    """Ponto do estado mais longe das bordas, onde a sigla cabe melhor."""
+    anel = max(aneis, key=len)
+    xs, ys = [x for x, _ in anel], [y for _, y in anel]
+    melhor = (-1, 0, 0)
+    for i in range(1, 30):
+        for j in range(1, 30):
+            x, y = min(xs) + (max(xs) - min(xs)) * i / 30, min(ys) + (max(ys) - min(ys)) * j / 30
+            dentro = False
+            for (a, b), (c, e) in zip(anel, anel[1:] + anel[:1]):
+                if (b > y) != (e > y) and x < (c - a) * (y - b) / (e - b) + a:
+                    dentro = not dentro
+            if dentro:
+                # a sigla é mais larga que alta: distância na horizontal vale menos
+                melhor = max(melhor, (min(((x - a) / 1.5) ** 2 + (y - b) ** 2 for a, b in anel), x, y))
+    return round(melhor[1], 1), round(melhor[2], 1)
+
+
+CENTROS = {uf: _centro(aneis) for uf, aneis in CONTORNOS.items()}
+
+
+def siglas(d, claras):
+    """claras: estados pintados com cor clara, que pedem letra escura."""
+    linhas = textos = ""
+    for u in d.estados:
+        x, y = CENTROS[u]
+        classe = "escura" if u in claras else ""
+        if u in SIGLAS_FORA:
+            a, b = SIGLAS_FORA[u]
+            if u != "Distrito Federal":  # a sigla do DF já fica encostada
+                linhas += f'<line x1="{x}" y1="{y}" x2="{a - 15 if a > x else a + 15}" y2="{b}"/>'
+            x, y, classe = a, b, "externa"
+        textos += f'<text x="{x}" y="{y}" data-uf="{d.sigla[u]}" class="{classe}">{d.sigla[u]}</text>'
+    return f'<g class="siglas" aria-hidden="true">{linhas}{textos}</g>'
+
+
+def mapa(d, valores, legenda=True, foco=None, rotulo="formados", destino=None):
     """Mapa clicável. A cor segue a posição no ranking, não o valor:
-    senão São Paulo se destacaria e o resto ficaria quase igual."""
+    senão São Paulo se destacaria e o resto ficaria quase igual.
+    destino: função que diz para onde cada estado leva (padrão: a página do estado)."""
+    destino = destino or (lambda u: f"@/estados/{d.endereco_estado[u]}.html")
     ordem = sorted(d.estados, key=lambda u: -valores.get(u, 0))
     posicao = {u: i + 1 for i, u in enumerate(ordem)}
-    s = f'<div class="mapa"><svg viewBox="-3 -3 {LARGURA + 6:.0f} {ALTURA + 6:.0f}" role="group" aria-label="Mapa do Brasil por estado">'
+    claras = set()
+    s = f'<div class="mapa"><svg viewBox="{VISTA}" role="group" aria-label="Mapa do Brasil por estado"><g class="ufs">'
     for u in d.estados:
         v, p = valores.get(u, 0), posicao[u]
         cor = cor_da_posicao(p) if v else COR_SEM_DADOS
         if foco:
             cor = CORES_MAPA[0] if u == foco else CORES_MAPA[2]
+        if cor in CORES_MAPA[:2]:
+            claras.add(u)
         apagado = " class=fora" if foco and u != foco else ""
-        s += (f'<a href="@/estados/{d.endereco_estado[u]}.html" aria-label="{u}: {numero(v)} {rotulo}">'
+        s += (f'<a href="{destino(u)}" data-uf="{d.sigla[u]}" aria-label="{u}: {numero(v)} {rotulo}">'
               f'<path fill="{cor}"{apagado} d="{DESENHOS[u]}"><title>{u}: {numero(v)} {rotulo} ({p}º)</title></path></a>')
-    s += "</svg>"
+    s += "</g>" + siglas(d, claras) + "</svg>"
     if legenda:
         s += '<ul class="leg" aria-label="Posição do estado">'
         for i, (cor, texto) in enumerate(zip(CORES_MAPA, ("1º ao 3º lugar", "4º ao 8º", "9º ao 16º", "17º ao 27º"))):

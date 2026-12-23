@@ -16,6 +16,7 @@ echo Preparando pela primeira vez. Pode levar alguns minutos...
 ".venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r requirements.txt || goto erro
 ".venv\Scripts\python.exe" gerar_site.py %1 || goto erro
 start "" "site\index.html"
+start "" "enviar"
 echo.
 pause
 exit /b 0

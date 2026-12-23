@@ -1,7 +1,7 @@
 {
 const nf=new Intl.NumberFormat('pt-BR');
 // gráficos de linha: mostra o valor do ano sob o mouse, dedo ou setas do teclado
-for(const g of document.querySelectorAll('.linha')){
+window.ligarLinha=g=>{
   const d=JSON.parse(g.dataset.d),area=g.querySelector('.area'),guia=g.querySelector('.guia'),dica=g.querySelector('.dica');let atual=d.anos.length-1;
   const ver=i=>{atual=Math.max(0,Math.min(d.anos.length-1,i));const p=atual/(d.anos.length-1)*100;guia.style.cssText='display:block;left:'+p+'%';
     dica.textContent='';const b=document.createElement('b');b.textContent=d.anos[atual];dica.append(b);
@@ -11,7 +11,8 @@ for(const g of document.querySelectorAll('.linha')){
   const pos=e=>{const r=area.getBoundingClientRect();ver(Math.round((e.clientX-r.left)/r.width*(d.anos.length-1)))};
   area.addEventListener('pointermove',pos);area.addEventListener('pointerdown',pos);area.addEventListener('pointerleave',sai);
   g.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();ver(atual+(e.key==='ArrowLeft'?-1:1))}});g.addEventListener('blur',sai);
-}
+};
+document.querySelectorAll('.linha').forEach(window.ligarLinha);
 // busca por curso ou estado
 const campo=document.getElementById('busca');
 if(campo&&window.BUSCA){

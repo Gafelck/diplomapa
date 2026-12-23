@@ -10,7 +10,7 @@ AUTOR = "Gabriel Jackson"
 GITHUB = "https://github.com/Gafelck"
 
 # Quantos cursos ganham página própria (os que mais formam)
-QTD_CURSOS = 50
+QTD_CURSOS = 100
 
 # O INEP usa nomes oficiais pouco conhecidos para alguns cursos.
 # Aqui dizemos qual nome aparece no site e o aviso que vai na página.
