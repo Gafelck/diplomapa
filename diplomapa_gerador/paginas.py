@@ -5,6 +5,7 @@ from html import escape
 
 import config
 from dados import nome_curso, slug
+from trabalho import Trabalho
 from graficos import ALTURA, AZUL, LARGURA, MODELO, TEAL, barras, linha, mapa, numero, pct, tabela_por_ano, variacao
 
 INEP = "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-da-educacao-superior"
@@ -133,6 +134,7 @@ def secao_perfil(d, tabela):
 
 class Site:
     def __init__(self, dados, saida):
+        self.trabalho = Trabalho()
         self.d, self.saida = dados, saida
         self.urls = []
         for pasta in ("assets", "cursos", "estados"):
@@ -229,19 +231,25 @@ class Site:
         esquerda = (f'<h1>Quantas pessoas se formam em {escape(nome)}?</h1><div class="grande">{numero(total)}<small>formados no Brasil em {d.ultimo}{frase_do_ano(d, serie)}</small></div>{aviso}{numeros}')
         desenho = (mapa(d, estados.to_dict(), rotulo="formados em " + nome, destino=lambda u: no_mapa(d, u, curso))
                    + f'<a class="botao" href="{no_mapa(d, curso=curso)}">Ver por município, ano e rede</a>')
-        secoes = [("historico", "Histórico"), ("estados", "Estados"), ("instituicoes", "Instituições")]
+        endereco = d.endereco_curso[curso]
+        tem_trabalho = self.trabalho.tem(endereco)
+        trabalho = self.trabalho.secao(d, endereco, nome) if tem_trabalho else ""
+        secoes = [("trabalho", "Trabalho e salário")] if tem_trabalho else []
+        secoes += [("historico", "Histórico"), ("estados", "Estados"), ("instituicoes", "Instituições")]
         perfil = secao_perfil(d, d.perfil[d.perfil.NO_CINE_ROTULO == curso])
         secoes += [("perfil", "Quem se forma")] if perfil else []
         corpo = f'''<div class="topo"><div class="w">{caminho(migalha)}{topo(esquerda, f"<div>{desenho}</div>")}</div></div>
 {atalhos(secoes)}
-<section id="historico"><div class="w"><h2>Formados em {escape(nome)} por ano</h2><p>{frase_do_periodo(d, serie)}</p>{dois_graficos(d, todos, "em " + nome)}</div></section>
+{trabalho}<section id="historico"><div class="w"><h2>Formados em {escape(nome)} por ano</h2><p>{frase_do_periodo(d, serie)}</p>{dois_graficos(d, todos, "em " + nome)}</div></section>
 <section class="cor" id="estados"><div class="w"><h2>Formados em {escape(nome)} por estado</h2><p>{estados.index[0]} lidera, com {numero(estados.iloc[0])} formados, ou {pct(estados.iloc[0] / total)} do total do curso.</p><div class="rola" style="margin-top:18px"><table><thead><tr><th>Estado</th><th class="n">{d.ultimo}</th><th class="n">{d.anterior}</th><th class="n op">Peso no curso</th></tr></thead><tbody>{linhas}</tbody></table></div></div></section>
 <section id="instituicoes"><div class="w"><h2>Instituições que mais formam em {escape(nome)}</h2><p>As dez maiores em {d.ultimo}, somando todas as unidades e polos.</p>{barras(faculdades, total)}</div></section>
 {perfil}
 {outros}'''
-        self.pagina(arquivo, f"Formados em {nome} no Brasil: números de {d.periodo} | Diplomapa",
-                    f"{numero(total)} pessoas se formaram em {nome} no Brasil em {d.ultimo}. Veja a evolução desde {d.primeiro}, os números por estado e as instituições que mais formam.",
-                    corpo, "c", migalha, f"Formados em {nome} no Brasil, {d.periodo}")
+        titulo = f"{nome}: formados, salário e mercado de trabalho | Diplomapa" if tem_trabalho else f"Formados em {nome} no Brasil: números de {d.periodo} | Diplomapa"
+        extra = "cargos, salários, " if tem_trabalho else ""
+        self.pagina(arquivo, titulo,
+                    f"{numero(total)} pessoas se formaram em {nome} no Brasil em {d.ultimo}. Veja {extra}a evolução desde {d.primeiro}, os números por estado e as instituições que mais formam.",
+                    corpo, "c", migalha, f"Formados em {nome} no Brasil, {d.periodo}", codigo='<script src="@/assets/trabalho.js"></script>' if tem_trabalho else "")
 
     def lista_de_cursos(self):
         d = self.d
@@ -344,13 +352,18 @@ class Site:
 
     # ---------- textos fixos ----------
     def sobre(self):
-        d = self.d
+        d, t = self.d, self.trabalho
+        limite_trabalho = ("<li>Os salários e as vagas são só de empregos com carteira assinada. Eles são do cargo, e não de quem fez o curso.</li>" if t.ativo
+                           else "<li>O número de formados não mostra quantos trabalham na área.</li>")
+        outras_fontes = ", do Ministério do Trabalho e Emprego e do IBGE" if t.ativo else ""
+        fonte_trabalho = (f'<p>Salários, contratações e demissões vêm do <a href="https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/estatisticas-trabalho/novo-caged">Novo Caged</a>, do Ministério do Trabalho e Emprego, de {t.periodo}. '
+                          'O dado sobre diploma e ocupação é da Síntese de Indicadores Sociais 2026, do IBGE.</p>') if t.ativo else ""
         self.pagina("sobre.html", "Sobre os dados e como ler os números | Diplomapa",
                     "De onde vêm os números do Diplomapa, como foram tratados e quais são os limites dos dados do Censo da Educação Superior do INEP.",
                     f'''<div class="topo"><div class="w pilha"><h1>De onde vêm os números e como ler</h1><p>Quantas pessoas se formam em cada curso no Brasil? A resposta existe, mas está espalhada em arquivos brutos do INEP, grandes e difíceis de comparar. O Diplomapa reúne {len(d.anos)} anos desses arquivos em páginas simples.</p></div></div>
 <section><div class="w g2"><div><h2>Como ler</h2><ul class="texto"><li><b>Formado</b> é quem concluiu o curso naquele ano. O INEP usa o termo “concluinte”.</li><li><b>Nível:</b> só cursos de graduação (bacharelado, licenciatura e tecnólogo). Pós-graduação e cursos sequenciais ficam de fora.</li><li><b>Local:</b> é onde o curso é oferecido, não onde a pessoa mora. No ensino a distância, vale o polo.</li><li><b>Curso:</b> os nomes seguem a classificação Cine Brasil, que agrupa cursos parecidos. Quando o nome oficial é pouco conhecido, usamos o mais comum e avisamos na página.</li></ul></div>
-<div><h2>Limites</h2><ul class="texto"><li>Gênero, idade e cor ou raça vão até {d.ano_perfil}. Em 2025, o INEP passou a ocultar grupos de até 3 pessoas nesses dados.</li><li>O contorno dos municípios vem do IBGE. Os criados há pouco tempo podem não aparecer no desenho, mas estão nas listas.</li><li>Uma pessoa que conclui dois cursos no mesmo ano conta duas vezes.</li><li>Uma queda em um ano pode refletir atrasos ou mudanças na coleta, e não só menos formados.</li><li>O número de formados não mostra quantos trabalham na área.</li></ul></div></div></section>
-<section class="cor"><div class="w g2"><div><h2>Fonte e tratamento</h2><div class="texto"><p>Os dados são os <a href="{INEP}">microdados do Censo da Educação Superior</a>, do INEP, de {d.periodo}.</p><p>Os arquivos de cada ano têm formatos diferentes. Eles foram padronizados e unidos em um só modelo no Power BI, e o total de cada ano foi comparado com o arquivo original.</p><p><b>Licença:</b> você pode usar as tabelas e os gráficos do Diplomapa, desde que cite a fonte. Eles seguem a licença <a href="{config.LICENCA}">{config.LICENCA_NOME}</a>. Os dados originais são do INEP.</p></div></div><div><h2>Quem fez</h2><div class="texto"><p>{config.AUTOR}, analista de dados. O projeto é independente e não tem vínculo com o INEP.</p><p><a href="{config.GITHUB}">{config.GITHUB.removeprefix("https://")}</a></p></div></div></div></section>''',
+<div><h2>Limites</h2><ul class="texto"><li>Gênero, idade e cor ou raça vão até {d.ano_perfil}. Em 2025, o INEP passou a ocultar grupos de até 3 pessoas nesses dados.</li><li>O contorno dos municípios vem do IBGE. Os criados há pouco tempo podem não aparecer no desenho, mas estão nas listas.</li><li>Uma pessoa que conclui dois cursos no mesmo ano conta duas vezes.</li><li>Uma queda em um ano pode refletir atrasos ou mudanças na coleta, e não só menos formados.</li>{limite_trabalho}</ul></div></div></section>
+<section class="cor"><div class="w g2"><div><h2>Fonte e tratamento</h2><div class="texto"><p>Os dados são os <a href="{INEP}">microdados do Censo da Educação Superior</a>, do INEP, de {d.periodo}.</p><p>Os arquivos de cada ano têm formatos diferentes. Eles foram padronizados e unidos em um só modelo no Power BI, e o total de cada ano foi comparado com o arquivo original.</p>{fonte_trabalho}<p><b>Licença:</b> você pode usar as tabelas e os gráficos do Diplomapa, desde que cite a fonte. Eles seguem a licença <a href="{config.LICENCA}">{config.LICENCA_NOME}</a>. Os dados originais são do INEP{outras_fontes}.</p></div></div><div><h2>Quem fez</h2><div class="texto"><p>{config.AUTOR}, analista de dados. O projeto é independente e não tem vínculo com o INEP nem com outros órgãos do governo.</p><p><a href="{config.GITHUB}">{config.GITHUB.removeprefix("https://")}</a></p></div></div></div></section>''',
                     "s", [("Início", "index.html"), ("Sobre os dados", "sobre.html")])
 
     def nao_encontrada(self):

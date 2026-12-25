@@ -62,7 +62,7 @@ def main():
         shutil.rmtree(SAIDA)
     site = Site(d, SAIDA)
     site.tudo(date.today().isoformat())
-    for nome in ("estilo.css", "site.js", "mapa.js", "icone.svg", "inter.woff2", "poppins-600.woff2", "poppins-700.woff2"):
+    for nome in ("estilo.css", "site.js", "mapa.js", "trabalho.js", "icone.svg", "inter.woff2", "poppins-600.woff2", "poppins-700.woff2"):
         shutil.copy(MODELO / nome, SAIDA / "assets" / nome)
     capa(d, SAIDA / "assets" / "capa.png")
     for extra in (PASTA / "extras").iterdir():  # ex.: arquivo de verificação do Google
@@ -88,6 +88,13 @@ def main():
     if dados_mapa.sem_contorno:
         print("Municípios que ficam só nas listas, sem desenho no mapa:", ", ".join(dados_mapa.sem_contorno))
     print(f"Para publicar: arraste para o GitHub o conteúdo das pastas 1 a {envios}, que estão em {ENVIAR}")
+    t = site.trabalho
+    if t.ativo:
+        print(f"Trabalho e salário: {len(t.usados)} cursos, com dados de {t.periodo}.")
+        if set(t.cursos) - t.usados:
+            print("ATENÇÃO: cursos do arquivo cursos_e_cargos.json sem página no site:", ", ".join(sorted(set(t.cursos) - t.usados)))
+    else:
+        print("ATENÇÃO: não achei trabalho/resumo_caged_12_meses.csv. As páginas saíram sem a parte de trabalho e salário.")
     if d.cursos_novos:
         print("Cursos que ganharam página agora:", ", ".join(d.cursos_novos))
     if d.cursos_sem_dados:

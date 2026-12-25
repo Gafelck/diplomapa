@@ -9,6 +9,12 @@ Programa em Python que lê o arquivo do Power BI e escreve todas as páginas do 
 3. Confira os totais por ano que aparecem na tela. Eles precisam bater com o Power BI, com o filtro Graduação.
 4. O site abre no navegador. Os arquivos ficam na pasta `site`.
 
+## Trabalho e salário
+
+Os números ficam em `trabalho/resumo_caged_12_meses.csv`. Para atualizar, rode o programa `BAIXAR_CAGED.bat` (pasta `caged_12_meses`), copie o arquivo novo para a pasta `trabalho` e gere o site de novo.
+
+Os cargos de cada curso estão em `trabalho/cursos_e_cargos.json`. Os códigos são da Classificação Brasileira de Ocupações.
+
 ## Publicar
 
 O GitHub aceita até 100 arquivos por envio. Por isso, o programa separa tudo em pastas numeradas dentro de `enviar`.
@@ -57,6 +63,7 @@ Não apague `cursos_com_pagina.json` nem a pasta `extras`, que guarda o arquivo 
 | `mapa_dados.py` | Prepara os números por município e confere se a soma bate com o total |
 | `modelo/mapa.js` | Faz o mapa funcionar no navegador: filtros, zoom, listas e histórico |
 | `modelo/municipios.json` | Contorno dos municípios (malha do IBGE, simplificada) |
+| `trabalho.py` | Monta a parte de trabalho e salário das páginas de curso |
 | `paginas.py` | Monta cada página, com os textos e as informações para o Google |
 
 Cinco decisões que valem explicar:

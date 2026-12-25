@@ -10,6 +10,7 @@
 
 - **Mapa interativo:** formados por estado e município, com filtros de curso, ano, rede e modalidade.
 - **Cursos:** quantas pessoas cada curso forma, em quais estados e em quais instituições.
+- **Trabalho e salário:** em dezenas de cursos, os cargos ligados a ele, quanto se paga na contratação e o saldo de vagas, por estado.
 - **Estados:** os cursos, municípios e instituições que mais formam.
 - **Histórico:** a evolução ano a ano, de {PERIODO}.
 
