@@ -88,6 +88,8 @@ def main():
     if dados_mapa.sem_contorno:
         print("Municípios que ficam só nas listas, sem desenho no mapa:", ", ".join(dados_mapa.sem_contorno))
     print(f"Para publicar: arraste para o GitHub o conteúdo das pastas 1 a {envios}, que estão em {ENVIAR}")
+    print("Cursos separados do grupo do INEP:")
+    print("\n".join(d.resumo_separados()))
     t = site.trabalho
     if t.ativo:
         print(f"Trabalho e salário: {len(t.usados)} cursos, com dados de {t.periodo}.")

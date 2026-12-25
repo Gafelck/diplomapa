@@ -376,6 +376,15 @@ class Site:
                 texto = texto.replace(f'{atributo}="{alvo}', f'{atributo}="{config.SITE}{alvo}')
         self.escrever("404.html", texto)
 
+    def enderecos_antigos(self):
+        """Página curta que leva do endereço antigo para o novo."""
+        for antigo, novo in config.MUDARAM.items():
+            if novo not in self.d.endereco_curso.values() or antigo in self.d.endereco_curso.values():
+                continue
+            self.escrever(f"cursos/{antigo}.html", f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Esta página mudou de endereço | Diplomapa</title>
+<meta http-equiv="refresh" content="0; url={novo}.html"><link rel="canonical" href="{config.SITE}cursos/{novo}.html"></head>
+<body><p>Esta página mudou de endereço. <a href="{novo}.html">Abrir a página nova</a>.</p></body></html>''')
+
     # ---------- arquivos de apoio ----------
     def busca(self):
         d = self.d
@@ -426,6 +435,7 @@ class Site:
         self.lista_de_estados()
         self.sobre()
         self.nao_encontrada()
+        self.enderecos_antigos()
         self.busca()
         self.mapa_do_site(hoje)
         self.leia_me()

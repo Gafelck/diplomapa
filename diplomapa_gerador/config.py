@@ -21,7 +21,8 @@ QTD_CURSOS = 100
 # Aqui dizemos qual nome aparece no site e o aviso que vai na página.
 # "nome no INEP": ("nome no site", "aviso")
 NOMES = {
-    "Sistemas de informação": ("Análise e Desenvolvimento de Sistemas e Sistemas de Informação", "O INEP reúne nesse grupo o tecnólogo em Análise e Desenvolvimento de Sistemas (a maior parte dos formados) e o bacharelado em Sistemas de Informação."),
+    "Análise e desenvolvimento de sistemas": ("Análise e Desenvolvimento de Sistemas", "O INEP conta este curso no mesmo grupo de Sistemas de Informação. Aqui separamos pelo tipo de diploma: esta página mostra os tecnólogos do grupo."),
+    "Sistemas de informação": ("Sistemas de Informação", "O INEP conta este curso no mesmo grupo de Análise e Desenvolvimento de Sistemas. Aqui separamos pelo tipo de diploma: esta página mostra os bacharelados do grupo."),
     "Gestão de pessoas": ("Recursos Humanos", "Na classificação oficial, o curso aparece como “Gestão de pessoas”."),
     "Contabilidade": ("Ciências Contábeis", "Na classificação oficial, o curso aparece como “Contabilidade”."),
     "Educação física": ("Educação Física (bacharelado)", "Os números da licenciatura ficam em outra página, porque o INEP separa os dois cursos."),
@@ -33,9 +34,17 @@ NOMES = {
     "Letras português inglês formação de professor": ("Letras Português e Inglês (licenciatura)", ""),
 }
 
+# Cursos que o INEP junta em um grupo só e que separamos pelo tipo de diploma (3 = tecnólogo)
+# "nome no INEP": {tipo de diploma: "nome novo"}. Os outros tipos continuam com o nome do INEP.
+SEPARAR = {"Sistemas de informação": {3: "Análise e desenvolvimento de sistemas"}}
+
+# Páginas que mudaram de endereço: quem abrir a antiga vai para a nova
+MUDARAM = {"analise-e-desenvolvimento-de-sistemas-e-sistemas-de-informacao": "analise-e-desenvolvimento-de-sistemas"}
+
 # Outras palavras que levam ao curso na busca do site
 SINONIMOS = {
-    "Sistemas de informação": "ads tads ti tecnologia da informação",
+    "Análise e desenvolvimento de sistemas": "ads tads ti tecnologia da informação",
+    "Sistemas de informação": "si bsi ti tecnologia da informação",
     "Gestão de pessoas": "rh gestão de recursos humanos",
     "Contabilidade": "contabilidade contador",
     "Economia": "economia",

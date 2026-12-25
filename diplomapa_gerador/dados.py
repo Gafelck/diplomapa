@@ -89,14 +89,39 @@ class Dados:
         sem_par = fatos[["NO_CINE_ROTULO", "NO_UF", "REDE"]].isna().any(axis=1).sum()
         if sem_par:
             raise SystemExit(f"ERRO: {sem_par} linhas sem curso, estado ou rede. Confira as dimensões no Power BI.")
-        return fatos
+        return self._separar(fatos)
+
+    @staticmethod
+    def _separar(tabela):
+        """Divide os grupos do INEP indicados em SEPARAR, no config.py. Só muda o nome do curso, nunca o total."""
+        tabela = tabela.copy()
+        grau = pd.to_numeric(tabela.TP_GRAU_ACADEMICO, errors="coerce").fillna(-1).astype(int)
+        original = tabela.NO_CINE_ROTULO.copy()
+        for grupo, tipos in config.SEPARAR.items():
+            for tipo, novo in tipos.items():
+                if (original == novo).any():
+                    raise SystemExit(f"ERRO: já existe um curso chamado {novo} nos dados. Ajuste o SEPARAR no config.py.")
+                tabela.loc[(original == grupo) & (grau == tipo), "NO_CINE_ROTULO"] = novo
+        return tabela
+
+    def resumo_separados(self):
+        """Mostra o que ficou em cada lado, para conferir na janela do programa."""
+        linhas = []
+        for grupo, tipos in config.SEPARAR.items():
+            for curso in [*tipos.values(), grupo]:
+                t = self.atual[self.atual.NO_CINE_ROTULO == curso]
+                linhas.append(f"   {nome_curso(curso)}: {t.CONCLUINTES.sum():,} formados em {self.ultimo}".replace(",", "."))
+                if "NO_CURSO" in self.cursos:
+                    nomes = t.merge(self.cursos[["CO_CURSO", "NO_CURSO"]]).groupby("NO_CURSO").CONCLUINTES.sum().sort_values(ascending=False).iloc[:4]
+                    linhas += [f"      {v:>7,} ".replace(",", ".") + str(n) for n, v in nomes.items()]
+        return linhas
 
     def _montar_perfil(self, perfil):
         perfil = perfil[perfil.TP_NIVEL_ACADEMICO == GRADUACAO]
         self.ano_perfil = int(perfil.ANO.max())
         perfil = perfil[perfil.ANO == self.ano_perfil].astype({"CO_MUNICIPIO": "int64"})
-        return (perfil.merge(self.cursos[["CO_CURSO", "NO_CINE_ROTULO"]])
-                      .merge(self.municipios[["CO_MUNICIPIO", "NO_UF"]]))
+        return self._separar(perfil.merge(self.cursos[["CO_CURSO", "NO_CINE_ROTULO"]])
+                                   .merge(self.municipios[["CO_MUNICIPIO", "NO_UF"]]))
 
     def _escolher_cursos(self):
         """Os maiores cursos do ano, mais os que já tinham página.

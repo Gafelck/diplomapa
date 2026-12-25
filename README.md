@@ -34,7 +34,7 @@ O INEP publica esses números, mas em arquivos brutos, grandes e difíceis de co
 2. **Modelo, no Power BI:** duas tabelas de fatos e nove dimensões, com 17 relacionamentos.
 3. **Medidas, em DAX:** 36 medidas de totais, participação, variação anual, crescimento e rankings.
 4. **Conferência:** o total de cada ano foi comparado com o arquivo original do INEP.
-5. **Site, em Python:** um programa lê o arquivo do Power BI e gera 132 páginas prontas, com 100 cursos e os 27 estados.
+5. **Site, em Python:** um programa lê o arquivo do Power BI e gera 133 páginas prontas, com 101 cursos e os 27 estados.
 
 ## O painel em Power BI
 
